@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Satellite Field — The Letter Round (v3.02, staged)</title>
+<style>
+  :root{ --panel:rgba(4,18,28,.88); --cyan:#57d7ff; --teal:#2ee6a8; --amber:#ffb35c; --ink:#dff4ff; --dim:#8fb8c9; --green:#7dffb0; }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{width:100%;height:100%;overflow:hidden;background:#02040c;font-family:'Segoe UI',system-ui,sans-serif;color:var(--ink)}
+  canvas#game{position:fixed;inset:0;display:block}
+  /* Standing HUD — always visible */
+  #standingHud{position:fixed;top:10px;right:10px;z-index:6;background:var(--panel);border:1px solid rgba(87,215,255,.45);border-radius:14px;padding:8px 14px;min-width:230px;box-shadow:0 6px 22px rgba(0,0,0,.45)}
+  #standingHud .fac{font-family:'Orbitron','Segoe UI',sans-serif;font-size:11px;letter-spacing:.14em;color:var(--cyan);font-weight:800}
+  #standingHud .rk{font-size:17px;font-weight:800;color:#fff;margin-top:1px}
+  #standingHud .pts{font-size:12.5px;color:var(--dim);font-weight:700}
+  #standingHud .pts b{color:var(--amber);font-size:14px}
+  #standingBarWrap{height:7px;background:rgba(255,255,255,.12);border-radius:99px;margin-top:6px;overflow:hidden}
+  #standingBar{height:100%;width:0%;background:linear-gradient(90deg,var(--teal),var(--amber));border-radius:99px;transition:width .8s ease}
+  #standingNext{font-size:11px;color:var(--dim);margin-top:3px;font-weight:600}
+  /* Mission pill */
+  #mission{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:5;background:var(--panel);border:1px solid rgba(255,179,92,.5);color:#ffe9c2;padding:6px 16px;border-radius:999px;font-size:13.5px;font-weight:700;text-align:center;max-width:44vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #mission span{color:var(--amber)}
+  #titleTag{position:fixed;top:10px;left:10px;z-index:6;background:var(--panel);border:1px solid rgba(87,215,255,.35);border-radius:14px;padding:8px 14px}
+  #titleTag .t{font-family:'Orbitron','Segoe UI',sans-serif;font-weight:900;letter-spacing:.06em;font-size:15px;color:#fff}
+  #titleTag .s{font-size:11.5px;color:var(--dim);font-weight:700}
+  /* Version stamp, bottom-left (house rule) */
+  #ver{position:fixed;left:10px;bottom:8px;z-index:6;font-family:'Orbitron','Segoe UI',sans-serif;font-size:11px;font-weight:800;letter-spacing:.1em;color:rgba(190,230,245,.75);background:rgba(2,8,14,.55);padding:3px 8px;border-radius:8px}
+  #hint{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:5;background:rgba(3,20,12,.9);border:1px solid rgba(125,255,176,.5);color:#eafff1;padding:8px 16px;border-radius:999px;font-size:13.5px;font-weight:700;text-align:center;max-width:92vw}
+  /* Overlays */
+  .overlay{position:fixed;inset:0;z-index:20;display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;background:rgba(1,4,10,.72);padding:22px 12px}
+  .hidden{display:none !important}
+  .card{background:linear-gradient(180deg,rgba(6,24,36,.97),rgba(3,12,20,.97));border:1px solid rgba(87,215,255,.4);border-radius:20px;max-width:680px;width:100%;padding:22px 22px 18px;box-shadow:0 18px 50px rgba(0,0,0,.6)}
+  .card h1{font-family:'Orbitron','Segoe UI',sans-serif;font-size:26px;font-weight:900;letter-spacing:.04em;color:#fff}
+  .card h1 em{font-style:normal;color:var(--cyan)}
+  .card p{font-size:14.5px;line-height:1.5;color:#c6e6f2;margin-top:8px}
+  .mrow{display:flex;gap:12px;align-items:center;background:rgba(255,255,255,.045);border:1px solid rgba(87,215,255,.22);border-radius:14px;padding:10px 12px;margin-top:9px}
+  .mrow .num{flex:none;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:'Orbitron',sans-serif;font-weight:900;font-size:14px;background:rgba(87,215,255,.14);color:var(--cyan);border:1px solid rgba(87,215,255,.4)}
+  .mrow.done .num{background:rgba(46,230,168,.2);color:var(--teal);border-color:rgba(46,230,168,.55)}
+  .mrow.locked{opacity:.45}
+  .mrow .mt{flex:1;min-width:0}
+  .mrow .mn{font-weight:800;color:#fff;font-size:14.5px}
+  .mrow .ms{font-size:12px;color:var(--dim);font-weight:600;margin-top:1px}
+  .mrow .tag{flex:none;font-family:'Orbitron',sans-serif;font-size:9.5px;font-weight:800;letter-spacing:.1em;padding:3px 8px;border-radius:999px;background:var(--amber);color:#02131f}
+  .mrow .tag.done{background:var(--teal)}
+  .mrow .tag.lock{background:rgba(255,255,255,.15);color:#cfe8f2}
+  .btn{pointer-events:auto;cursor:pointer;border:1.5px solid rgba(87,215,255,.6);background:rgba(10,44,64,.92);color:#eaf7ff;font-family:'Orbitron',sans-serif;font-size:12.5px;font-weight:800;letter-spacing:.06em;border-radius:999px;padding:10px 18px}
+  .btn:active{transform:scale(.96)}
+  .btn.go{border-color:rgba(255,179,92,.75);background:rgba(64,38,6,.92);color:#ffe9c2}
+  .btn:disabled{opacity:.4;cursor:default}
+  #toast{position:fixed;left:50%;top:24%;transform:translate(-50%,-50%);z-index:15;pointer-events:none;background:rgba(3,20,12,.93);border:1px solid var(--green);color:#eafff1;padding:12px 20px;border-radius:999px;font-weight:800;font-size:16px;opacity:0;transition:opacity .25s,transform .25s;text-align:center;max-width:92vw}
+  #toast.show{opacity:1;transform:translate(-50%,-62%)}
+  .postcard{margin-top:12px;background:linear-gradient(135deg,rgba(255,179,92,.14),rgba(87,215,255,.1));border:1px dashed rgba(255,179,92,.6);border-radius:14px;padding:12px 14px;font-size:13.5px;line-height:1.5;color:#ffe9c2}
+  .standGain{margin-top:10px;font-size:15px;font-weight:800;color:#fff}
+  .standGain b{color:var(--amber)}
+  .rowBtns{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+  @media (max-width:760px){ #mission{display:none} #standingHud{min-width:190px} }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="titleTag"><div class="t">✉️ THE LETTER ROUND</div><div class="s">Satellite Field · a gentle delivery chain</div></div>
+
+<div id="standingHud">
+  <div class="fac">✉ STARHAVEN POST GUILD</div>
+  <div class="rk" id="rankName">Post Runner</div>
+  <div class="pts">Standing <b id="standPts">0</b> · Letters delivered <b id="standDone">0 / 12</b></div>
+  <div id="standingBarWrap"><div id="standingBar"></div></div>
+  <div id="standingNext">Next rank at 40 standing</div>
+</div>
+
+<div id="mission" class="hidden">Open the <span>Letter Board</span> to begin the round</div>
+<div id="hint" class="hidden">Tap anywhere in the sky — your ship glides there. No rush, ever.</div>
+<div id="toast"></div>
+<div id="ver">SATELLITE FIELD v3.02</div>
+
+<!-- LETTER BOARD -->
+<div class="overlay" id="boardScreen">
+  <div class="card">
+    <h1>THE LETTER <em>BOARD</em></h1>
+    <p>Twelve friendly letters, twelve stops on one long round. Take them in order — each finished delivery opens the next, and every card you pin raises your standing with the <strong style="color:#fff">Starhaven Post Guild</strong>. Always optional, never timed, nothing to fail. Just the pleasure of the round.</p>
+    <p style="margin-top:6px">Your standing: <strong style="color:#ffb35c" id="boardStandPts">0</strong> · Rank: <strong style="color:#fff" id="boardRank">Post Runner</strong></p>
+    <div id="boardList"></div>
+    <div class="rowBtns"><button class="btn" id="boardClose">✕ &nbsp;BACK TO THE SKY</button></div>
+  </div>
+</div>
+
+<!-- MISSION COMPLETE -->
+<div class="overlay hidden" id="doneScreen">
+  <div class="card">
+    <h1>DELIVERED ✉️ <em id="doneName"></em></h1>
+    <p id="doneText"></p>
+    <div class="postcard" id="doneCard"></div>
+    <div class="standGain" id="doneGain"></div>
+    <p id="doneRank" style="margin-top:4px"></p>
+    <div class="rowBtns">
+      <button class="btn go" id="doneNext">NEXT LETTER ▸</button>
+      <button class="btn" id="doneBoard">📋 &nbsp;LETTER BOARD</button>
+    </div>
+  </div>
+</div>
+
+<script src="chain-data.js"></script>
+<script>
+'use strict';
+/* Satellite Field v3.02 (staged) — The Letter Round.
+   A playable 12-mission letter-delivery chain built from the update-510 pack,
+   with Starhaven Post Guild standing. Gentle rules: optional, no fail, no timer. */
+const DATA = window.SF_CHAIN_DATA;
+const RANKS = [ {at:0,name:'Post Runner'}, {at:40,name:'Letter Friend'}, {at:90,name:'Trusted Courier'}, {at:140,name:'Route Keeper'}, {at:190,name:'Grand Keeper of the Round'} ];
+const SAVE_KEY = 'sfLetterChain302';
+if (new URLSearchParams(location.search).has('fresh')) localStorage.removeItem(SAVE_KEY);
+let save = { done: [], standing: 0 };
+try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && Array.isArray(s.done)) save = s; } catch(e) {}
+function persist(){ try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch(e){} }
+function rankFor(p){ let r = RANKS[0], idx = 0; RANKS.forEach((x,i)=>{ if (p >= x.at){ r = x; idx = i; } }); return { ...r, idx }; }
+function nextRank(p){ const r = rankFor(p); return RANKS[r.idx+1] || null; }
+
+/* ---------- live state (also the QA window) ---------- */
+const S = {
+  phase: 'board',            // 'board' | 'flight' | 'complete'
+  missionIdx: -1,            // index into DATA of the active mission
+  posts: [], postsDone: 0, beacon: null,
+  ship: { x: 90, y: 300, tx: 90, ty: 300, angle: 0 },
+  carrying: false, t: 0,
+};
+window.SF_CHAIN = {
+  get standing(){ return save.standing; },
+  get rank(){ return rankFor(save.standing).name; },
+  get doneCount(){ return save.done.length; },
+  get phase(){ return S.phase; },
+  get missionIdx(){ return S.missionIdx; },
+  get postsDone(){ return S.postsDone; },
+  get postsTotal(){ return S.posts.length; },
+  get posts(){ return S.posts.map(p=>({x:Math.round(p.x), y:Math.round(p.y), done:p.done})); },
+  get beacon(){ return S.beacon ? {x:Math.round(S.beacon.x), y:Math.round(S.beacon.y)} : null; },
+  get ship(){ return {x:Math.round(S.ship.x), y:Math.round(S.ship.y)}; },
+};
+
+/* ---------- canvas scene ---------- */
+const cv = document.getElementById('game'), ctx = cv.getContext('2d');
+let W = 0, H = 0;
+function resize(){ W = cv.width = innerWidth; H = cv.height = innerHeight; layoutMission(); }
+addEventListener('resize', resize);
+const faceImgs = {};
+DATA.forEach(m => { const im = new Image(); im.src = 'assets/' + m.face; faceImgs[m.id] = im; });
+let stars = [];
+function seedStars(){ stars = []; let s = 1234567; const rnd = ()=> (s = (s*1103515245+12345) & 0x7fffffff) / 0x7fffffff; for (let i=0;i<170;i++) stars.push({x:rnd(), y:rnd(), r:rnd()*1.6+0.4, tw:rnd()*6.28}); }
+seedStars();
+function mulberry(seed){ return function(){ seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+function layoutMission(){
+  if (S.missionIdx < 0 || !W) return;
+  const m = DATA[S.missionIdx], rnd = mulberry(5100 + S.missionIdx * 77);
+  const spanScale = (m.spanMax - 60) / 424;                 // master span reaches furthest
+  const x0 = 250, x1 = Math.max(x0 + 200, (W - 170) * (0.55 + 0.45 * spanScale));
+  S.posts = [];
+  for (let i = 0; i < m.posts; i++){
+    const f = m.posts === 1 ? 0 : i / (m.posts - 1);
+    S.posts.push({ x: x0 + (x1 - x0) * f, y: H * (0.34 + 0.34 * (0.5 + 0.5 * Math.sin(f * Math.PI * 1.15 + rnd() * 0.7))), done: false });
+  }
+  S.beacon = null;
+}
+function startMission(idx){
+  S.missionIdx = idx; S.postsDone = 0; S.carrying = true; S.phase = 'flight';
+  S.ship.x = 92; S.ship.y = H * 0.62; S.ship.tx = S.ship.x; S.ship.ty = S.ship.y;
+  layoutMission();
+  document.getElementById('boardScreen').classList.add('hidden');
+  document.getElementById('doneScreen').classList.add('hidden');
+  document.getElementById('hint').classList.remove('hidden');
+  setMissionPill();
+  toast('✉️ Letter in the satchel — off you go, gently.');
+}
+function setMissionPill(){
+  const el = document.getElementById('mission');
+  if (S.phase === 'flight' && S.missionIdx >= 0){
+    const m = DATA[S.missionIdx];
+    el.innerHTML = S.beacon
+      ? `Pin the finished card at the <span>sharing table</span> — fly home to the letter bay`
+      : `${m.name} — letter post <span>${S.postsDone + 1} of ${S.posts.length}</span> · follow the glow path`;
+    el.classList.remove('hidden');
+  } else if (S.phase === 'board'){ el.innerHTML = 'Open the <span>Letter Board</span> to begin the round'; el.classList.remove('hidden'); }
+  else el.classList.add('hidden');
+}
+let toastTimer = null;
+function toast(msg){ const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(()=>t.classList.remove('show'), 2600); }
+
+/* ---------- standing HUD ---------- */
+function renderStanding(){
+  const r = rankFor(save.standing), nx = nextRank(save.standing);
+  document.getElementById('rankName').textContent = r.name;
+  document.getElementById('standPts').textContent = save.standing;
+  document.getElementById('standDone').textContent = save.done.length + ' / 12';
+  const lo = r.at, hi = nx ? nx.at : r.at;
+  document.getElementById('standingBar').style.width = nx ? Math.round(100 * (save.standing - lo) / (hi - lo)) + '%' : '100%';
+  document.getElementById('standingNext').textContent = nx ? `Next rank: ${nx.name} at ${nx.at} standing` : 'Highest rank of the Guild ✉️';
+  document.getElementById('boardStandPts').textContent = save.standing;
+  document.getElementById('boardRank').textContent = r.name;
+}
+
+/* ---------- board ---------- */
+function renderBoard(){
+  const list = document.getElementById('boardList'); list.innerHTML = '';
+  DATA.forEach((m, i) => {
+    const done = save.done.includes(m.id);
+    const unlocked = i === 0 || save.done.includes(DATA[i-1].id);
+    const row = document.createElement('div');
+    row.className = 'mrow' + (done ? ' done' : '') + (!unlocked ? ' locked' : '');
+    row.innerHTML = `<div class="num">${done ? '✓' : (i+1)}</div>
+      <div class="mt"><div class="mn">${m.name}</div>
+      <div class="ms">${m.station} · ${m.biomes.join(' + ')} · route ${m.spanMin}–${m.spanMax} m · ${m.posts} letter posts · +${m.points} standing</div></div>
+      ${done ? '<span class="tag done">PINNED ✓</span>' : unlocked ? `<button class="btn go" data-accept="${i}">ACCEPT ▸</button>` : '<span class="tag lock">LOCKED</span>'}`;
+    list.appendChild(row);
+  });
+  list.querySelectorAll('[data-accept]').forEach(b => b.addEventListener('click', () => startMission(+b.dataset.accept)));
+  renderStanding();
+}
+
+/* ---------- flight loop ---------- */
+function step(){
+  S.t += 1/60;
+  const sh = S.ship, dx = sh.tx - sh.x, dy = sh.ty - sh.y, d = Math.hypot(dx, dy);
+  if (d > 2){ const sp = Math.min(760, 120 + d * 2.2) / 60; const mv = Math.min(d, sp); sh.x += dx / d * mv; sh.y += dy / d * mv; sh.angle = Math.atan2(dy, dx); }
+  if (S.phase === 'flight'){
+    const active = S.posts.find(p => !p.done);
+    if (active && Math.hypot(active.x - sh.x, active.y - sh.y) < 30){
+      active.done = true; S.postsDone++;
+      toast(`✉️ Delivered — post ${S.postsDone} of ${S.posts.length} glows warm.`);
+      if (!S.posts.find(p => !p.done)){ S.carrying = false; S.beacon = { x: 92, y: H * 0.62 }; toast('All letters delivered — pin the card at the sharing table ✉️'); }
+      setMissionPill();
+    } else if (S.beacon && Math.hypot(S.beacon.x - sh.x, S.beacon.y - sh.y) < 34){
+      completeMission();
+    }
+  }
+  draw();
+  requestAnimationFrame(step);
+}
+function completeMission(){
+  const m = DATA[S.missionIdx];
+  if (!save.done.includes(m.id)){ save.done.push(m.id); save.standing += m.points; persist(); }
+  S.phase = 'complete'; S.beacon = null;
+  const r = rankFor(save.standing);
+  document.getElementById('doneName').textContent = '— ' + m.name;
+  document.getElementById('doneText').textContent = `Every letter is in its post, and the finished card is pinned where every visitor can see it. ${m.feature}`;
+  document.getElementById('doneCard').textContent = '✉ Postcard earned — ' + m.name + ': ' + m.feature;
+  document.getElementById('doneGain').innerHTML = `Starhaven Post Guild standing <b>+${m.points}</b> → now <b>${save.standing}</b>`;
+  document.getElementById('doneRank').innerHTML = `Your rank: <strong style="color:#fff">${r.name}</strong>` + (save.done.length === 12 ? ' · The whole round is pinned — every letter home. ✉️' : ` · ${save.done.length} of 12 letters delivered.`);
+  const nxBtn = document.getElementById('doneNext');
+  if (S.missionIdx < 11){ nxBtn.disabled = false; nxBtn.textContent = 'NEXT LETTER ▸'; } else { nxBtn.disabled = true; nxBtn.textContent = 'ROUND COMPLETE ✉️'; }
+  document.getElementById('doneScreen').classList.remove('hidden');
+  document.getElementById('hint').classList.add('hidden');
+  renderStanding(); setMissionPill();
+}
+function draw(){
+  ctx.clearRect(0, 0, W, H);
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#030612'); g.addColorStop(0.6, '#04101e'); g.addColorStop(1, '#02040c');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  stars.forEach(s => { ctx.globalAlpha = 0.35 + 0.3 * Math.sin(S.t * 1.4 + s.tw); ctx.fillStyle = '#cfeaff'; ctx.beginPath(); ctx.arc(s.x * W, s.y * H, s.r, 0, 7); ctx.fill(); });
+  ctx.globalAlpha = 1;
+  // planet backdrop from the active mission's v13 face (or mission 1 on the board)
+  const m = DATA[Math.max(0, S.missionIdx)], im = faceImgs[m.id];
+  if (im && im.complete && im.naturalWidth){
+    const R = Math.min(W, H) * 0.34, px = W - R * 0.72, py = H * 0.40;
+    ctx.save(); ctx.globalAlpha = 0.9; ctx.beginPath(); ctx.arc(px, py, R, 0, 7); ctx.clip();
+    ctx.drawImage(im, px - R, py - R, R * 2, R * 2); ctx.restore();
+    ctx.strokeStyle = 'rgba(87,215,255,.35)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(px, py, R, 0, 7); ctx.stroke();
+  }
+  // letter bay (home)
+  const bx = 92, by = H * 0.62;
+  ctx.fillStyle = 'rgba(46,230,168,.16)'; ctx.strokeStyle = 'rgba(46,230,168,.75)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(bx, by, 30, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.font = '20px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('✉️', bx, by + 7);
+  ctx.fillStyle = '#9fe8c8'; ctx.font = '700 11px sans-serif'; ctx.fillText('LETTER BAY', bx, by + 48);
+  if (S.phase === 'flight'){
+    // glow path through remaining posts
+    ctx.strokeStyle = 'rgba(255,209,102,.4)'; ctx.setLineDash([4, 9]); ctx.lineWidth = 2; ctx.beginPath();
+    ctx.moveTo(S.ship.x, S.ship.y);
+    S.posts.filter(p => !p.done).forEach(p => ctx.lineTo(p.x, p.y));
+    if (S.beacon) ctx.lineTo(S.beacon.x, S.beacon.y);
+    ctx.stroke(); ctx.setLineDash([]);
+    S.posts.forEach((p, i) => {
+      const active = !p.done && S.posts.findIndex(q => !q.done) === i;
+      ctx.beginPath(); ctx.arc(p.x, p.y, active ? 17 : 13, 0, 7);
+      ctx.fillStyle = p.done ? 'rgba(46,230,168,.85)' : active ? 'rgba(255,179,92,.9)' : 'rgba(120,160,180,.55)';
+      ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,.65)'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.fillStyle = '#04121c'; ctx.font = '900 12px sans-serif'; ctx.fillText(p.done ? '✓' : String(i + 1), p.x, p.y + 4);
+      if (active){ ctx.strokeStyle = `rgba(255,209,102,${0.5 + 0.3 * Math.sin(S.t * 4)})`; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(p.x, p.y, 24 + 3 * Math.sin(S.t * 4), 0, 7); ctx.stroke(); }
+    });
+    if (S.beacon){ ctx.font = '22px sans-serif'; ctx.fillText('📌', S.beacon.x, S.beacon.y - 40); }
+  }
+  // ship
+  const sh = S.ship;
+  ctx.save(); ctx.translate(sh.x, sh.y); ctx.rotate(sh.angle);
+  ctx.fillStyle = '#e8fbff'; ctx.beginPath(); ctx.moveTo(15, 0); ctx.lineTo(-10, -8); ctx.lineTo(-5, 0); ctx.lineTo(-10, 8); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#19b8d8'; ctx.beginPath(); ctx.arc(3, 0, 4, 0, 7); ctx.fill();
+  ctx.fillStyle = `rgba(255,150,60,${0.55 + 0.3 * Math.sin(S.t * 22)})`; ctx.beginPath(); ctx.moveTo(-11, -3.5); ctx.lineTo(-19 - 4 * Math.sin(S.t * 22), 0); ctx.lineTo(-11, 3.5); ctx.closePath(); ctx.fill();
+  ctx.restore();
+  if (S.carrying){ ctx.font = '15px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('✉️', sh.x, sh.y - 20); }
+}
+
+/* ---------- input: real pointer + keys ---------- */
+cv.addEventListener('pointerdown', e => { if (S.phase === 'flight'){ S.ship.tx = e.clientX; S.ship.ty = e.clientY; } });
+addEventListener('keydown', e => {
+  if (S.phase !== 'flight') return;
+  const st = 46, sh = S.ship;
+  if (e.key === 'ArrowRight' || e.key === 'd'){ sh.tx = Math.min(W - 20, sh.x + st * 3); sh.ty = sh.y; }
+  if (e.key === 'ArrowLeft' || e.key === 'a'){ sh.tx = Math.max(20, sh.x - st * 3); sh.ty = sh.y; }
+  if (e.key === 'ArrowUp' || e.key === 'w'){ sh.ty = Math.max(20, sh.y - st * 3); sh.tx = sh.x; }
+  if (e.key === 'ArrowDown' || e.key === 's'){ sh.ty = Math.min(H - 20, sh.y + st * 3); sh.tx = sh.x; }
+});
+document.getElementById('boardClose').addEventListener('click', () => { document.getElementById('boardScreen').classList.add('hidden'); S.phase = 'board'; setMissionPill(); });
+document.getElementById('doneBoard').addEventListener('click', () => { document.getElementById('doneScreen').classList.add('hidden'); S.phase = 'board'; renderBoard(); document.getElementById('boardScreen').classList.remove('hidden'); setMissionPill(); });
+document.getElementById('doneNext').addEventListener('click', () => { if (S.missionIdx < 11) startMission(S.missionIdx + 1); });
+
+resize(); renderBoard(); renderStanding(); setMissionPill();
+requestAnimationFrame(step);
+</script>
+</body>
+</html>
